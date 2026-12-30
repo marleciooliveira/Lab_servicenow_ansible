@@ -1,0 +1,41 @@
+---
+# Remediacao simulada do laboratorio: valida o ciclo sem tocar em servico real.
+# Entradas esperadas (extra vars do Job Template ou credencial do AWX):
+#   incident_sys_id: sys_id do incidente criado na PDI
+#   sn_instance_url: https://devXXXXXX.service-now.com
+#   sn_user / sn_password: credencial de laboratorio do ServiceNow
+- name: Remediacao simulada com callback para o ServiceNow
+  hosts: localhost
+  gather_facts: false
+  vars:
+    servico_simulado: "app-lab"
+  tasks:
+    - name: Registrar inicio da remediacao
+      ansible.builtin.debug:
+        msg: "Iniciando remediacao simulada do servico {{ servico_simulado }} para o incidente {{ incident_sys_id }}"
+
+    - name: Simular reciclagem do servico
+      ansible.builtin.command: "echo restart {{ servico_simulado }} ok"
+      register: resultado_restart
+      changed_when: true
+
+    - name: Simular validacao pos-remediacao
+      ansible.builtin.command: "echo healthcheck {{ servico_simulado }} ok"
+      register: resultado_health
+      changed_when: false
+
+    - name: Callback no ServiceNow (resolver incidente com work notes)
+      ansible.builtin.uri:
+        url: "{{ sn_instance_url }}/api/now/table/incident/{{ incident_sys_id }}"
+        method: PATCH
+        user: "{{ sn_user }}"
+        password: "{{ sn_password }}"
+        force_basic_auth: true
+        body_format: json
+        body:
+          state: "6"
+          close_code: "Solution provided"
+          close_notes: "Remediacao simulada executada pelo AWX no laboratorio. Servico reciclado e validado."
+          work_notes: "AWX: {{ resultado_restart.stdout }} | {{ resultado_health.stdout }}"
+        status_code: 200
+      no_log: true

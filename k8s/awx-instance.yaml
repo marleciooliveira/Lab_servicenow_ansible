@@ -1,0 +1,16 @@
+---
+# Instancia minima do AWX para o laboratorio, aplicada depois do AWX Operator.
+# Conferir a release atual do Operator antes de aplicar. Nao usar tutorial antigo.
+apiVersion: awx.ansible.com/v1beta1
+kind: AWX
+metadata:
+  name: awx
+  namespace: awx
+spec:
+  service_type: nodeport
+  nodeport_port: 30080
+  postgres_storage_requirements:
+    requests:
+      storage: 8Gi
+  projects_persistence: true
+  projects_storage_size: 4Gi
